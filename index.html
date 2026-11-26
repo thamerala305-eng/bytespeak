@@ -342,6 +342,10 @@ body.dark .lvl1,body.dark .lvl2{background:#1d3b24;color:#bfe8c6}body.dark .lvl3
 .prebar .presteps .ok{background:#e3f4e1;color:#1d5c2e}.prebar .presteps .cur{background:#0f4c5c;color:#fff}
 .rdcard .rdlines p{margin:6px 0;font-size:1.15em;line-height:1.8}.rdcard h4 small{font-weight:400;opacity:.75}.rdcard.done{border-color:#7cc58a}
 .prefin{margin-top:16px}
+.lvcard .lvtop{display:flex;gap:14px;align-items:center}.lvnum{font-size:42px;font-weight:800;color:#0f4c5c;line-height:1}.lvnum small{font-size:14px;opacity:.7}
+body.dark .lvnum{color:#7fd0e0}.lvbar{height:10px;border-radius:99px;background:#e8edf1;margin-top:10px;overflow:hidden}.lvbar i{display:block;height:100%;background:linear-gradient(90deg,#e09f3e,#2d6a4f)}
+body.dark .lvbar{background:#2a3644}.up{color:#2d6a4f;font-weight:700}.down{color:#c0392b;font-weight:700}body.dark .up{color:#7cc58a}body.dark .down{color:#f08a7e}
+.report summary{cursor:pointer;padding:4px 0}.report h5{margin:12px 0 4px}.report ul{margin:4px 0;padding-inline-start:20px}
 </style></head><body>
 <header><div class="wrap">
 <div class="htop"><h1><a href="#plan"><span dir="ltr">ByteSpeak</span> · بايت سبيك</a></h1><span class="badges"><span id="streak" class="aib">🔥 ٠</span><button id="savebadge" class="aib sbadge">💾</button><a href="#settings" class="aib" id="vbadge">🔊</a><span id="aibadge" class="aib"></span></span></div>
@@ -433,6 +437,7 @@ function mergeState(done, preferRemote){
     else if (k === "_subs") { if (v && (!st._subs || (v.at || 0) > (st._subs.at || 0))) { st._subs = v; changed = true; } }
     else if (k === "_saved") { st._saved = st._saved || {}; for (var sk in v) { var A = st._saved[sk], B = v[sk]; if (!B) continue; var ta = A ? Math.max(A.t || 0, A.d || 0) : -1, tb = Math.max(B.t || 0, B.d || 0);
       if (!A || tb > ta || (preferRemote && tb === ta && JSON.stringify(A) !== JSON.stringify(B))) { st._saved[sk] = B; changed = true; } } }
+    else if (k === "_wth" || k === "_dl") { st[k] = st[k] || []; (v || []).forEach(function(e){ if (!st[k].some(function(x){ return x.d === e.d; })) { st[k].push(e); changed = true; } }); st[k].sort(function(a, b){ return a.d - b.d; }); }
     else if (k === "_tests") { st._tests = st._tests || []; (v || []).forEach(function(t){ if (!st._tests.some(function(x){ return x.d === t.d; })) { st._tests.push(t); changed = true; } }); st._tests.sort(function(a, b){ return a.d - b.d; }); }
     else if (v && typeof v === "object" && !Array.isArray(v) && /^_(ep|bk|saved|pos|last)$/.test(k)) { st[k] = st[k] || {}; for (var c2 in v) if (st[k][c2] == null || preferRemote) { if (st[k][c2] !== v[c2]) { st[k][c2] = v[c2]; changed = true; } } }
     else if (k.charAt(0) === "_" && (st[k] == null || (preferRemote && k !== "_set"))) { st[k] = v; changed = true; }
@@ -648,7 +653,12 @@ function viewHome(){
     var p = preState(), nxt = p.L ? "#readers" : p.lt ? "#lettertest" : "#letters";
     return '<section class="hero starthero"><div><p class="kick">ابدأ من هنا</p><h2>🔤 ' + (p.L ? "القراءات البسيطة" : "تعلّم الحروف ونطقها") + '</h2><p>' + (p.L ? "نجحت في اختبار الحروف! الحين اقرا ٨ نصوص قصيرة (" + AR(preReadCount()) + " من ٨)، وبعدها تنفتح الخطة الأسبوعية." : "أول خطوة: تعرف صوت كل حرف داخل الكلمة، وبعدها اختبار سريع لكل الحروف. إذا نجحت تنتقل للقراءات، وبعدها الخطة الأسبوعية.") + '</p><a class="btn big" href="' + nxt + '">' + (p.L ? "كمّل القراءات ←" : p.lt ? "أعد اختبار الحروف ←" : "ابدأ الحروف ←") + "</a></div></section>" + preBanner() + preCard() + viewHomeRest(currentWeek());
   }
-  return sessionCard() + viewHomeRest(currentWeek());
+  return repBanner() + sessionCard() + viewHomeRest(currentWeek());
+}
+function repBanner(){
+  var R = monthReports().filter(function(x){ return !x.cur; })[0]; if (!R) return "";
+  var key = R.y + "-" + R.m; if (st._repSeen === key) return "";
+  return '<a class="card repban" href="#progress" style="display:block"><b>📄 تقرير شهر ' + MONTHS_AR[R.m] + ' جاهز</b><br><small>شوف كيف تطور مستواك، ونتائج اختباراتك، ونصايح الشهر الجاي ←</small></a>';
 }
 function viewHomeOld(){
   var cw = (st._test && st._test.start > 1 && total() === 0) ? st._test.start : currentWeek(), nd = nextDay(cw);
@@ -666,7 +676,7 @@ function viewHomeRest(cw){
 
     '<a class="qcard" href="#notebook"><span class="qi">📒</span><b>دفتري</b><small>' + AR(Object.keys(savedWords()).length) + ' كلمة محفوظة</small></a>' +
     '<a class="qcard" href="#templates"><span class="qi">📝</span><b>قوالب العمل</b><small>' + AR(D.tpl.length) + ' قالبًا جاهزًا</small></a>' +
-    '<a class="qcard" href="#wtests"><span class="qi">🎯</span><b>الاختبارات</b><small>' + (monthlyDue() ? "حان اختبار الشهر" : "الأسبوعية والشهرية") + '</small></a>' +
+    '<a class="qcard" href="#wtests"><span class="qi">🎯</span><b>الاختبارات</b><small>' + (monthlyDue() ? "حان اختبار الشهر" : levelNow() != null ? "مستواك " + AR(levelNow()) + "/١٠٠" : "الأسبوعية والشهرية") + '</small></a>' +
     '<a class="qcard" href="#progress"><span class="qi">📈</span><b>تقدّمي</b><small>' + (monthlyDue() ? "حان اختبار الشهر 🎯" : "درجاتك ورسمها") + '</small></a>' +
     '<a class="qcard" href="#videos"><span class="qi">🎬</span><b>مقاطع يوتيوب</b><small>' + AR(D.vids.reduce(function(n, l){ return n + l.length; }, 0)) + ' مقطعًا مختارًا</small></a>' +
     '<a class="qcard" href="#week-0"><span class="qi">🔤</span><b>الأساسيات</b><small>' + (st._w0 ? "أنهيتها ✓" : "أرقام، أيام، أهم الكلمات") + '</small></a></div>';
@@ -700,7 +710,7 @@ function viewWeek(n, day){
 
 function toggleDay(n, d, on){
   var k = "w" + n + "d" + d;
-  if (on) { st[k] = true; st._lessonDay = today(); markActive(); } else delete st[k];
+  if (on) { st[k] = true; st._lessonDay = today(); st._dl = st._dl || []; st._dl.push({ k: k, d: Date.now() }); if (st._dl.length > 600) st._dl = st._dl.slice(-600); markActive(); } else delete st[k];
   save(); paintProgress();
   var tab = document.querySelector('.dtab[data-day="' + d + '"]');
   if (tab && $("#dayc") && +$("#dayc").dataset.w === n) { tab.classList.toggle("done", !!st[k]); var i = tab.querySelector("i"); if (st[k] && !i) tab.insertAdjacentHTML("beforeend", "<i>✓</i>"); if (!st[k] && i) i.remove(); }
@@ -1468,7 +1478,7 @@ function wtSubmit(){
   if (go) { go.disabled = true; go.textContent = AI ? "⏳ يقيّم…" : "⏳"; }
   wtScore(q, text).then(function(r){
     WTS.last = { text: text, r: r };
-    WTS.sc[WTS.i] = r.s; WTS.ans[WTS.i] = text;
+    WTS.sc[WTS.i] = r.s; WTS.ans[WTS.i] = text; WTS.miss = WTS.miss || []; WTS.miss[WTS.i] = (r.miss || []).map(function(m){ return m.ar; });
     if (WTS.i + 1 >= WT[WTS.n].qs.length) wtSaveResult(); else { st._wtp = { n: WTS.n, i: WTS.i, sc: WTS.sc.slice(), ans: WTS.ans.slice(), at: Date.now() }; save(); }
     var good = r.s >= 7;
     var H = '<div class="wres"><div class="score">' + AR(r.s) + '<small>/١٠</small></div><p>' + (r.s === 10 ? "ممتاز! غطّيت كل المعنى 👏" : good ? "جيد جدًا 👍" : "قريب! كمّل اللي ناقص.") + "</p>";
@@ -1486,6 +1496,7 @@ function wtSaveResult(){
   st._wt = st._wt || {}; var r = st._wt[n] || { b: 0, n: 0 };
   if (!WTS.saved) r.n = (r.n || 0) + 1; if (score > r.b) r.b = score; if (pass) r.p = true; r.at = Date.now(); r.last = score;
   var reset = false;
+  if (!WTS.saved) { wtLog().push({ n: n, s: score, p: pass, d: Date.now(), m: [].concat.apply([], WTS.miss || []).slice(0, 8) }); if (st._wth.length > 300) st._wth = st._wth.slice(-300); }
   if (!pass && !r.p && !WTS.saved) { for (var d = 0; d < 6; d++) if (st["w" + n + "d" + d]) { st["w" + n + "d" + d] = false; reset = true; } }
   st._wt[n] = r; st._wtp = null; markActive(); save(); if (dbDoc) { clearTimeout(dbTimer); dbFlush(); }
   WTS.saved = { score: score, pass: pass, reset: reset };
@@ -1503,6 +1514,7 @@ function wtFinish(){
 function viewWTests(){
   var H = '<div class="whead"><a href="#plan" class="back">→ الخطة</a><h2>🎯 الاختبارات</h2><p class="goal">كل أسبوع له اختبار. تحتاج <b>٧ من ١٠</b> عشان ينفتح الأسبوع اللي بعده. إذا ما وصلت ٧، الأسبوع يرجع من بدايته وتعيد دروسه وبعدها تعيد الاختبار.</p></div>';
   var h = testHistory(), last = h.length ? h[h.length - 1] : null;
+  H += levelCard(false) + '<p class="center"><a href="#progress">📄 التقارير الشهرية وتفاصيل مستواك ←</a></p>';
   H += '<section class="card wtcard"><div class="wtrow"><div><h4>📊 اختبار الشهر (المستوى)</h4><p class="hint">مرة كل شهر تقيس فيه مستواك وتشوف تطورك في «تقدّمي».' + (last ? " آخر نتيجة: " + AR(last.s) + "/١٠." : "") + '</p></div><a class="btn' + (monthlyDue() ? "" : " ghost") + '" href="#test">' + (monthlyDue() ? "ابدأ اختبار الشهر" : "أعد الاختبار") + "</a></div></section>";
   for (var n = 1; n <= 12; n++) {
     if (!WT[n]) continue;
@@ -1873,12 +1885,99 @@ function scoreChart(h){
     '<text x="' + Math.min(x(n - 1), W - R - 4) + '" y="' + (y(last.s) - 12) + '" font-size="12" font-weight="700" text-anchor="middle" fill="' + (dark ? "#e6edf3" : "#14212e") + '">' + last.s + "/10</text>" +
     h.map(function(p, i){ var dt = new Date(p.d); return '<text x="' + x(i) + '" y="' + (H - 10) + '" font-size="10.5" text-anchor="middle" fill="' + ink + '">' + dt.getDate() + "/" + (dt.getMonth() + 1) + "</text>"; }).join("") + "</svg>";
 }
+/* ---------- level index (0-100) from monthly + weekly tests, and monthly reports ---------- */
+var LV_BANDS = [[0, "مبتدئ جدًا", "Pre-A1"], [20, "مبتدئ", "A1"], [40, "أساسي", "A2"], [60, "متوسط", "B1"], [80, "فوق المتوسط", "B1+"]];
+function wtLog(){
+  st._wth = st._wth || [];
+  if (!st._wth.length && st._wt) for (var n in st._wt) { var r = st._wt[n]; if (r && r.n) st._wth.push({ n: +n, s: r.last != null ? r.last : r.b, p: !!r.p, d: r.at || Date.now(), old: 1 }); }
+  return st._wth;
+}
+function levelAt(t){
+  var T = testHistory().filter(function(x){ return x.d <= t; });
+  if (!T.length) return null;
+  var base = T[T.length - 1].s * 6, wk = {};
+  wtLog().forEach(function(e){ if (e.d > t) return; var w = wk[e.n] || (wk[e.n] = { p: false, b: 0 }); if (e.p) w.p = true; if (e.s > w.b) w.b = e.s; });
+  var add = 0;
+  for (var n in wk) add += wk[n].p ? 3 + Math.max(0, Math.round(wk[n].b - 7)) : -3;
+  add = Math.max(-30, Math.min(40, add));
+  return Math.max(0, Math.min(100, Math.round(base + add)));
+}
+function levelNow(){ return levelAt(Date.now() + 1); }
+function levelBand(v){ var b = LV_BANDS[0]; LV_BANDS.forEach(function(x){ if (v >= x[0]) b = x; }); return b; }
+function levelEvents(){
+  var ev = testHistory().map(function(x){ return { d: x.d, t: "m", s: x.s }; }).concat(wtLog().map(function(e){ return { d: e.d, t: "w", n: e.n, s: e.s, p: e.p }; }));
+  ev.sort(function(a, b){ return a.d - b.d; });
+  ev.forEach(function(e){ e.lv = levelAt(e.d); });
+  return ev.filter(function(e){ return e.lv != null; });
+}
+function levelCard(full){
+  var v = levelNow();
+  if (v == null) return '<section class="card lvcard center"><h4>📊 مستواك</h4><p>سوّ اختبار المستوى أول مرة عشان نحسب مستواك، وبعدها يتغير مع اختباراتك الأسبوعية والشهرية.</p><a class="btn big" href="#test">ابدأ اختبار المستوى</a></section>';
+  var ev = levelEvents(), prev = ev.length > 1 ? ev[ev.length - 2].lv : null, b = levelBand(v), diff = prev == null ? 0 : v - prev;
+  var H = '<section class="card lvcard"><div class="lvtop"><div class="lvnum">' + AR(v) + '<small>/١٠٠</small></div><div><h4>📊 مستواك: ' + b[1] + ' <span class="tag" dir="ltr">' + b[2] + '</span></h4><p class="hint">' +
+    (diff > 0 ? '<span class="up">▲ ارتفع ' + AR(diff) + "</span> من آخر اختبار" : diff < 0 ? '<span class="down">▼ نزل ' + AR(-diff) + "</span> من آخر اختبار" : "ثابت من آخر اختبار") + '</p></div></div><div class="lvbar"><i style="width:' + v + '%"></i></div>';
+  if (full) H += '<p class="hint">كيف ينحسب؟ آخر اختبار شهري (× ٦) + الاختبارات الأسبوعية: كل أسبوع تنجح فيه يزيد ٣ نقاط وأكثر إذا جبت فوق ٧، وكل أسبوع رسبت فيه وما نجحت بعده ينقص ٣. إذا رسبت وبعدين نجحت، يرجع يتعادل ويزيد.</p>' + levelChart(ev);
+  return H + "</section>";
+}
+function levelChart(ev){
+  if (ev.length < 2) return "";
+  var W = 340, Hh = 150, L = 28, R = 10, T = 12, B = 22, n = ev.length, dark = document.body.classList.contains("dark"), line = dark ? "#5fb3c7" : "#0f4c5c", ink = dark ? "#9fb3c4" : "#5f6f7e", grid = dark ? "#2a3644" : "#e8edf1";
+  var x = function(i){ return L + i * (W - L - R) / (n - 1); }, y = function(v){ return T + (100 - v) * (Hh - T - B) / 100; };
+  var g = [0, 50, 100].map(function(v){ return '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="' + grid + '"/><text x="' + (L - 5) + '" y="' + (y(v) + 4) + '" font-size="10" text-anchor="end" fill="' + ink + '">' + v + "</text>"; }).join("");
+  var pts = ev.map(function(e, i){ return x(i) + "," + y(e.lv); }).join(" ");
+  var dots = ev.map(function(e, i){ return '<circle cx="' + x(i) + '" cy="' + y(e.lv) + '" r="4" fill="' + (e.t === "m" ? line : e.p ? "#2d6a4f" : "#c0392b") + '"><title>' + (e.t === "m" ? "اختبار شهري " + e.s + "/10" : "اختبار الأسبوع " + e.n + ": " + e.s + "/10") + " → " + e.lv + "</title></circle>"; }).join("");
+  return '<svg viewBox="0 0 ' + W + " " + Hh + '" class="chart" role="img" aria-label="تطور مستواك">' + g + '<polyline points="' + pts + '" fill="none" stroke="' + line + '" stroke-width="2"/>' + dots + '</svg><p class="hint center">🔵 اختبار شهري · 🟢 نجاح أسبوعي · 🔴 رسوب أسبوعي</p>';
+}
+var MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+function monthReports(){
+  var first = null;
+  testHistory().concat(wtLog()).forEach(function(e){ if (first == null || e.d < first) first = e.d; });
+  (st._days || []).forEach(function(s){ var p = s.split("-"), t = new Date(+p[0], +p[1] - 1, +p[2]).getTime(); if (first == null || t < first) first = t; });
+  if (first == null) return [];
+  var out = [], d0 = new Date(first), now = new Date();
+  for (var y = d0.getFullYear(), m = d0.getMonth(); y < now.getFullYear() || (y === now.getFullYear() && m <= now.getMonth()); m === 11 ? (m = 0, y++) : m++) {
+    var a = new Date(y, m, 1).getTime(), b = new Date(y, m + 1, 1).getTime();
+    var inM = function(t){ return t >= a && t < b; };
+    var R = { y: y, m: m, cur: y === now.getFullYear() && m === now.getMonth() };
+    R.lvStart = levelAt(a - 1); R.lvEnd = levelAt(Math.min(b - 1, Date.now()));
+    R.mt = testHistory().filter(function(x){ return inM(x.d); });
+    R.days = (st._days || []).filter(function(s){ var p = s.split("-"); return +p[0] === y && +p[1] === m + 1; }).length;
+    R.lessons = (st._dl || []).filter(function(x){ return inM(x.d); }).length;
+    R.words = Object.keys(st._saved || {}).filter(function(k){ var s = st._saved[k]; return s && !s.d && inM(s.t || 0); }).length;
+    var wk = {}, miss = {};
+    wtLog().forEach(function(e){ if (!inM(e.d)) return; var w = wk[e.n] || (wk[e.n] = { n: e.n, tries: 0, fails: 0, best: 0, p: false }); w.tries++; if (!e.p) w.fails++; if (e.s > w.best) w.best = e.s; if (e.p) w.p = true; (e.m || []).forEach(function(x){ miss[x] = (miss[x] || 0) + 1; }); });
+    R.weeks = Object.keys(wk).map(function(k){ return wk[k]; }).sort(function(p, q){ return p.n - q.n; });
+    R.miss = Object.keys(miss).sort(function(p, q){ return miss[q] - miss[p]; }).slice(0, 4);
+    out.push(R);
+  }
+  return out.reverse();
+}
+function reportHtml(R, open){
+  var dl = R.lvStart != null && R.lvEnd != null ? R.lvEnd - R.lvStart : null, passed = R.weeks.filter(function(w){ return w.p; }).length, fails = R.weeks.reduce(function(s, w){ return s + w.fails; }, 0);
+  var adv = [];
+  if (!R.mt.length && !R.cur) adv.push("ما سويت اختبار الشهر في هالشهر. سوّه كل ٣٠ يوم عشان يبين تطورك.");
+  if (R.days < 8) adv.push("أيام التعلّم قليلة (" + AR(R.days) + "). حاول ١٠–١٥ دقيقة كل يوم، الاستمرار أهم من الطول.");
+  else adv.push("ممتاز! تعلمت " + AR(R.days) + " يوم في هالشهر. كمّل على نفس الوتيرة.");
+  if (fails) adv.push("رسبت " + AR(fails) + " مرة في الاختبارات الأسبوعية. قبل ما تعيد الاختبار، راجع عبارات الأسبوع وقلها بصوتك.");
+  if (R.miss.length) adv.push("ركّز على: " + R.miss.join("، ") + ".");
+  if (dl != null && dl > 0) adv.push("مستواك ارتفع " + AR(dl) + " نقطة. 👏");
+  if (dl != null && dl < 0) adv.push("مستواك نزل " + AR(-dl) + " نقطة. لا تشيل هم، نجاحك في الاختبار الجاي يرجّعه.");
+  return '<details class="card report"' + (open ? " open" : "") + '><summary><b>📄 تقرير ' + MONTHS_AR[R.m] + " " + AR(R.y) + (R.cur ? " (للحين)" : "") + "</b>" + (dl != null ? ' <span class="' + (dl >= 0 ? "up" : "down") + '">' + (dl >= 0 ? "▲ " : "▼ ") + AR(Math.abs(dl)) + "</span>" : "") + "</summary>" +
+    '<div class="stats s4"><div><b>' + (R.lvEnd != null ? AR(R.lvEnd) : "—") + '</b><small>المستوى آخر الشهر</small></div><div><b>' + AR(R.days) + '</b><small>يوم تعلّم</small></div><div><b>' + AR(R.lessons) + '</b><small>درس منجز</small></div><div><b>' + AR(R.words) + "</b><small>كلمة في دفترك</small></div></div>" +
+    "<h5>🎯 الاختبارات</h5><ul>" + (R.mt.length ? R.mt.map(function(x){ var d = new Date(x.d); return "<li>اختبار الشهر (" + d.getDate() + "/" + (d.getMonth() + 1) + "): <b>" + AR(x.s) + "/١٠</b></li>"; }).join("") : "<li>ما فيه اختبار شهري في هالشهر.</li>") +
+    (R.weeks.length ? R.weeks.map(function(w){ return "<li>اختبار الأسبوع " + AR(w.n) + ": أفضل نتيجة <b>" + AR(String(w.best).replace(".", "٫")) + "/١٠</b> · " + AR(w.tries) + (w.tries === 1 ? " محاولة" : " محاولات") + " · " + (w.p ? "✅ ناجح" : "❌ ما نجح بعد") + "</li>"; }).join("") : "<li>ما فيه اختبارات أسبوعية في هالشهر.</li>") + "</ul>" +
+    "<p>نجحت في " + AR(passed) + " من " + AR(R.weeks.length) + " اختبارات أسبوعية" + (fails ? "، ورسبت " + AR(fails) + " مرة" : "") + ".</p>" +
+    "<h5>💡 نصايح الشهر الجاي</h5><ul>" + adv.map(function(a){ return "<li>" + a + "</li>"; }).join("") + "</ul></details>";
+}
 function viewProgress(){
+  var R0 = monthReports().filter(function(x){ return !x.cur; })[0]; if (R0 && st._repSeen !== R0.y + "-" + R0.m) { st._repSeen = R0.y + "-" + R0.m; save(); }
   var h = testHistory(), words = Object.keys(st._srs || {}).filter(function(k){ return st._srs[k].b >= 3; }).length, eps = Object.keys(st._ep || {}).length;
   var H = '<div class="whead"><h2>📈 تقدّمي</h2><p class="goal">قارن نفسك بالأرقام، لا بالإحساس. أعد اختبار المستوى كل ٣٠ يومًا.</p></div>';
-  H += '<div class="stats s4"><div><b>' + AR(total()) + '</b><small>جلسة منجزة</small></div><div><b>' + AR(streak()) + '</b><small>🔥 أيام متتالية</small></div><div><b>' + AR(words) + '</b><small>كلمة ثابتة</small></div><div><b>' + AR(eps) + '</b><small>حلقة مسلسل</small></div></div>';
+  H += '<div class="stats s4"><div><b>' + AR(total()) + '</b><small>جلسة منجزة</small></div><div><b>' + AR(streak()) + '</b><small>🔥 أيام متتالية</small></div><div><b>' + AR(words) + '</b><small>كلمة ثابتة</small></div><div><b>' + AR(Object.keys(st._saved || {}).length) + '</b><small>كلمة في دفتري</small></div></div>' + levelCard(true);
   H += '<section class="card"><h4>درجات اختبار المستوى</h4>' + (h.length ? scoreChart(h) + '<table class="ttab"><tr><th>التاريخ</th><th>الدرجة</th></tr>' + h.slice().reverse().map(function(p){ var d = new Date(p.d); return "<tr><td>" + d.getDate() + "/" + (d.getMonth() + 1) + "/" + d.getFullYear() + "</td><td>" + AR(p.s) + "/١٠</td></tr>"; }).join("") + "</table>" : '<p class="hint">لا توجد اختبارات بعد.</p>') +
     '<div class="center">' + (monthlyDue() ? '<a class="btn big" href="#test">🎯 ابدأ اختبار الشهر</a>' : '<p class="hint">الاختبار القادم بعد ' + AR(Math.ceil((30 * 864e5 - (Date.now() - h[h.length - 1].d)) / 864e5)) + " يومًا</p>") + "</div></section>";
+  var reps = monthReports();
+  if (reps.length) H += '<h3 class="phase">📄 التقارير الشهرية</h3>' + reps.map(function(R, i){ return reportHtml(R, i === 0); }).join("");
   return H;
 }
 
