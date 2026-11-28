@@ -346,6 +346,7 @@ body.dark .lvl1,body.dark .lvl2{background:#1d3b24;color:#bfe8c6}body.dark .lvl3
 body.dark .lvnum{color:#7fd0e0}.lvbar{height:10px;border-radius:99px;background:#e8edf1;margin-top:10px;overflow:hidden}.lvbar i{display:block;height:100%;background:linear-gradient(90deg,#e09f3e,#2d6a4f)}
 body.dark .lvbar{background:#2a3644}.up{color:#2d6a4f;font-weight:700}.down{color:#c0392b;font-weight:700}body.dark .up{color:#7cc58a}body.dark .down{color:#f08a7e}
 .report summary{cursor:pointer;padding:4px 0}.report h5{margin:12px 0 4px}.report ul{margin:4px 0;padding-inline-start:20px}
+.howvid{width:100%;max-width:360px;display:block;margin:8px auto 0;border-radius:14px;background:#000;aspect-ratio:9/16}
 </style></head><body>
 <header><div class="wrap">
 <div class="htop"><h1><a href="#plan"><span dir="ltr">ByteSpeak</span> · بايت سبيك</a></h1><span class="badges"><span id="streak" class="aib">🔥 ٠</span><button id="savebadge" class="aib sbadge">💾</button><a href="#settings" class="aib" id="vbadge">🔊</a><span id="aibadge" class="aib"></span></span></div>
@@ -651,7 +652,7 @@ function viewHome(){
   if (!st._guided) return viewGuide(0);
   if (!preDone()) {
     var p = preState(), nxt = p.L ? "#readers" : p.lt ? "#lettertest" : "#letters";
-    return '<section class="hero starthero"><div><p class="kick">ابدأ من هنا</p><h2>🔤 ' + (p.L ? "القراءات البسيطة" : "تعلّم الحروف ونطقها") + '</h2><p>' + (p.L ? "نجحت في اختبار الحروف! الحين اقرا ٨ نصوص قصيرة (" + AR(preReadCount()) + " من ٨)، وبعدها تنفتح الخطة الأسبوعية." : "أول خطوة: تعرف صوت كل حرف داخل الكلمة، وبعدها اختبار سريع لكل الحروف. إذا نجحت تنتقل للقراءات، وبعدها الخطة الأسبوعية.") + '</p><a class="btn big" href="' + nxt + '">' + (p.L ? "كمّل القراءات ←" : p.lt ? "أعد اختبار الحروف ←" : "ابدأ الحروف ←") + "</a></div></section>" + preBanner() + preCard() + viewHomeRest(currentWeek());
+    return '<section class="hero starthero"><div><p class="kick">ابدأ من هنا</p><h2>🔤 ' + (p.L ? "القراءات البسيطة" : "تعلّم الحروف ونطقها") + '</h2><p>' + (p.L ? "نجحت في اختبار الحروف! الحين اقرا ٨ نصوص قصيرة (" + AR(preReadCount()) + " من ٨)، وبعدها تنفتح الخطة الأسبوعية." : "أول خطوة: تعرف صوت كل حرف داخل الكلمة، وبعدها اختبار سريع لكل الحروف. إذا نجحت تنتقل للقراءات، وبعدها الخطة الأسبوعية.") + '</p><a class="btn big" href="' + nxt + '">' + (p.L ? "كمّل القراءات ←" : p.lt ? "أعد اختبار الحروف ←" : "ابدأ الحروف ←") + '</a></div></section>' + preBanner() + preCard() + viewHomeRest(currentWeek());
   }
   return repBanner() + sessionCard() + viewHomeRest(currentWeek());
 }
@@ -1438,6 +1439,67 @@ function wtModeBar(){
   return '<div class="seg wtmode"><button class="wtm' + (v ? " on" : "") + '" data-m="voice">🎤 بالصوت</button><button class="wtm' + (!v ? " on" : "") + '" data-m="text">⌨️ بالكتابة</button></div>';
 }
 function srOK(){ return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
+/* ---------- speech-to-text: browser engine first, then an on-device Whisper model as fallback ---------- */
+function micOK(){ return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext)); }
+function voiceOK(){ return srOK() || micOK(); }
+var ASR = { pipe: null, loading: null, useLocal: false };
+function asrLoad(onProg){
+  if (ASR.pipe) return Promise.resolve(ASR.pipe);
+  if (ASR.loading) return ASR.loading;
+  ASR.loading = import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1/dist/transformers.min.js").then(function(T){
+    T.env.allowLocalModels = false;
+    return T.pipeline("automatic-speech-recognition", "Xenova/whisper-tiny.en", { dtype: "q8", device: "wasm", progress_callback: function(p){ if (onProg && p && p.status === "progress" && p.total) onProg(Math.round(p.loaded / p.total * 100)); } });
+  }).then(function(p){ ASR.pipe = p; return p; }).catch(function(e){ ASR.loading = null; throw e; });
+  return ASR.loading;
+}
+/* record raw audio (no MediaRecorder needed), stop on silence or after maxSec */
+function recPCM(maxSec, onLevel){
+  return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function(stream){
+    return new Promise(function(res){
+      var AC = window.AudioContext || window.webkitAudioContext, ac = new AC(), src = ac.createMediaStreamSource(stream), proc = ac.createScriptProcessor(4096, 1, 1), bufs = [], t0 = Date.now(), lastLoud = 0, spoke = false, done = false;
+      function fin(){ if (done) return; done = true; try { proc.disconnect(); src.disconnect(); } catch (e) {} stream.getTracks().forEach(function(t){ t.stop(); });
+        var n = bufs.reduce(function(s, b){ return s + b.length; }, 0), all = new Float32Array(n), o = 0; bufs.forEach(function(b){ all.set(b, o); o += b.length; });
+        var rate = ac.sampleRate, k = rate / 16000, m = Math.floor(n / k), out = new Float32Array(m);
+        for (var i = 0; i < m; i++) out[i] = all[Math.floor(i * k)];
+        try { ac.close(); } catch (e) {}
+        res({ pcm: out, spoke: spoke }); }
+      proc.onaudioprocess = function(e){ var d = e.inputBuffer.getChannelData(0), c = new Float32Array(d), s = 0; bufs.push(c);
+        for (var i = 0; i < c.length; i += 16) s = Math.max(s, Math.abs(c[i]));
+        var now = Date.now(); if (s > 0.06) { lastLoud = now; spoke = true; } if (onLevel) onLevel(s);
+        if ((spoke && now - lastLoud > 1600) || now - t0 > maxSec * 1000) fin(); };
+      src.connect(proc); proc.connect(ac.destination);
+      ASR.stop = fin;
+    });
+  });
+}
+/* listen once: resolves with text ("" if nothing heard). msg(text) shows status. */
+function listenOnce(msg){
+  function local(){
+    if (!micOK()) return Promise.reject("nomic");
+    var ready = asrLoad(function(p){ msg("⏳ أحمّل محرّك التعرّف على الصوت (مرة وحدة بس)… " + AR(p) + "٪"); });
+    msg("🎙️ أسمعك… تكلّم الحين، ويوقف لحاله لما تسكت");
+    return recPCM(12).then(function(r){
+      if (!r.spoke) return "";
+      msg("⏳ أحوّل كلامك لنص…");
+      return ready.then(function(p){ return p(r.pcm); }).then(function(o){ return String((o && o.text) || "").replace(/\[.*?\]|\(.*?\)/g, "").trim(); });
+    });
+  }
+  if (!srOK() || ASR.useLocal) return local();
+  return new Promise(function(res, rej){
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition, r = new SR(), heard = "", failed = null;
+    r.lang = "en-US"; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+    var gotAudio = false, ended = false, wd = setTimeout(function(){ if (!gotAudio && !heard) { failed = "stuck"; try { r.abort(); } catch (e) {} setTimeout(function(){ if (!ended) r.onend(); }, 600); } }, 5000);
+    r.onaudiostart = r.onsoundstart = r.onspeechstart = function(){ gotAudio = true; };
+    r.onresult = function(e){ gotAudio = true; var s = ""; for (var i = 0; i < e.results.length; i++) s += e.results[i][0].transcript + " "; heard = s.trim(); msg("🎙️ " + heard); };
+    r.onerror = function(e){ failed = e && e.error; };
+    r.onend = function(){ if (ended) return; ended = true; clearTimeout(wd); ASR.sr = null; if (failed === "not-allowed") { rej({ name: "NotAllowedError" }); return; }
+      if (failed && failed !== "no-speech" && failed !== "aborted") { ASR.useLocal = true; local().then(res, rej); return; }
+      res(heard); };
+    try { r.start(); ASR.sr = r; ASR.stop = function(){ try { r.stop(); } catch (e) {} }; msg("🎙️ أسمعك… تكلّم الحين"); }
+    catch (e) { ASR.useLocal = true; local().then(res, rej); }
+  });
+}
+
 function wtRender(){
   var box = $("#wtbox"); if (!box || !WTS) return;
   var T = WT[WTS.n];
@@ -1447,30 +1509,31 @@ function wtRender(){
     '<h4 class="wtq">' + esc(q.ar) + "</h4>" + (q.say ? '<p dir="ltr" data-ctx class="wtsay">' + wordify(q.say) + " " + speakBtn(q.say) + "</p>" : "") +
     '<p class="hint">💡 ' + esc(q.tip) + ' <button class="lnk wthint">اعرض مثال</button></p><p class="hint wthintx" dir="ltr" hidden>' + esc(q.hint) + "</p>" + wtModeBar();
   if (v) {
-    H += '<div id="wtvoice">' + (srOK() ? '<div class="center"><button class="btn big" id="wtrec">🎤 اضغط وتكلّم</button></div><p class="hint center" id="wtrecst">اضغط الزر، وتكلّم بالإنجليزي، وبيوقف لحاله لما تسكت.</p>'
+    H += '<div id="wtvoice">' + (voiceOK() ? '<div class="center"><button class="btn big" id="wtrec">🎤 اضغط وتكلّم</button></div><p class="hint center" id="wtrecst">اضغط الزر، وتكلّم بالإنجليزي، وبيوقف لحاله لما تسكت.</p>'
       : '<p class="noai">🎤 الميكروفون أو تحويل الصوت لنص غير متاح هنا (يحصل داخل تطبيق Claude وبعض المتصفحات). استخدم <b>الكتابة</b>، أو افتح الموقع في Chrome أو Safari.</p><div class="center"><button class="btn" data-m="text" id="wtgotext">⌨️ جاوب بالكتابة</button></div>') + "</div>";
   }
   H += '<div id="wtheard"' + (v ? " hidden" : "") + '><p class="hint">' + (v ? "هذا اللي سمعته (تقدر تعدّل عليه):" : "اكتب إجابتك بالإنجليزي:") + '</p><textarea id="wtans" dir="ltr" rows="3" placeholder="Write in English…">' + esc(WTS.draft || "") + '</textarea>' +
-    '<div class="row"><button class="btn" id="wtgo">✓ قيّم إجابتي</button>' + (v && srOK() ? '<button class="btn ghost" id="wtagain">🔁 أعد التسجيل</button>' : "") + "</div></div><div id=\"wtout\"></div>";
+    '<div class="row"><button class="btn" id="wtgo">✓ قيّم إجابتي</button>' + (v && voiceOK() ? '<button class="btn ghost" id="wtagain">🔁 أعد التسجيل</button>' : "") + "</div></div><div id=\"wtout\"></div>";
   box.innerHTML = H;
   if (q.say) setTimeout(function(){ say(q.say); }, 200);
 }
 var WREC = null;
 function wtRecord(){
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, stEl = $("#wtrecst"), btn = $("#wtrec");
-  if (!SR) return;
-  if (WREC) { try { WREC.stop(); } catch (e) {} return; }
-  stopSpeech();
-  var r = new SR(), heard = "";
-  r.lang = "en-US"; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
-  r.onresult = function(e){ var fin = "", tmp = ""; for (var i = 0; i < e.results.length; i++) { if (e.results[i].isFinal) fin += e.results[i][0].transcript + " "; else tmp += e.results[i][0].transcript; } heard = (fin + tmp).trim(); if (stEl) stEl.textContent = "🎧 " + heard; };
-  r.onerror = function(e){ WREC = null; if (btn) btn.textContent = "🎤 اضغط وتكلّم";
-    var m = e && e.error === "not-allowed" || e && e.error === "service-not-allowed" ? "ما عندي صلاحية للميكروفون هنا. اسمح بالميكروفون، أو استخدم الكتابة." : e && e.error === "no-speech" ? "ما سمعت شي. جرّب مرة ثانية وقرّب الجوال، أو استخدم الكتابة." : e && e.error === "network" ? "تحويل الصوت يحتاج إنترنت. جرّب مرة ثانية أو استخدم الكتابة." : "تعذّر التسجيل (" + (e && e.error || "?") + "). جرّب مرة ثانية أو استخدم الكتابة.";
-    if (stEl) stEl.innerHTML = '<span class="noai">' + m + "</span>"; };
-  r.onend = function(){ WREC = null; if (btn) btn.textContent = "🎤 اضغط وتكلّم";
-    if (heard) { WTS.draft = heard; var hd = $("#wtheard"), ta = $("#wtans"); if (ta) ta.value = heard; if (hd) hd.hidden = false; var vb = $("#wtvoice"); if (vb) vb.hidden = true; } };
-  try { r.start(); WREC = r; if (btn) btn.textContent = "⏹ وقّف"; if (stEl) stEl.textContent = "🎙️ أسمعك… تكلّم الحين"; }
-  catch (e) { WREC = null; if (stEl) stEl.innerHTML = '<span class="noai">تعذّر تشغيل الميكروفون هنا. استخدم الكتابة.</span>'; }
+  var stEl = $("#wtrecst"), btn = $("#wtrec");
+  if (WREC) { if (ASR.stop) ASR.stop(); return; }
+  stopSpeech(); WREC = 1; if (btn) btn.textContent = "⏹ وقّف";
+  var msg = function(t){ if (stEl) stEl.textContent = t; };
+  listenOnce(msg).then(function(heard){
+    WREC = null; if (btn) btn.textContent = "🎤 اضغط وتكلّم";
+    if (!heard) { if (stEl) stEl.innerHTML = '<span class="noai">ما سمعت شي. قرّب الجوال وتكلّم بصوت أوضح، وجرّب مرة ثانية.</span>'; return; }
+    WTS.draft = heard; var hd = $("#wtheard"), ta = $("#wtans"); if (ta) ta.value = heard; if (hd) hd.hidden = false; var vb = $("#wtvoice"); if (vb) vb.hidden = true;
+  }).catch(function(e){
+    WREC = null; if (btn) btn.textContent = "🎤 اضغط وتكلّم";
+    var m = String(e && e.name || e) === "NotAllowedError" ? "ما عندي صلاحية للميكروفون. اسمح للموقع باستخدام المايك من إعدادات المتصفح (رمز القفل جنب الرابط) وجرّب مرة ثانية، أو جاوب بالكتابة." :
+      e === "nomic" ? "المايك غير متاح في هذا المتصفح أو داخل هذا العرض. افتح الموقع في Chrome أو Safari، أو جاوب بالكتابة." :
+      "تعذّر تشغيل التعرّف على الصوت (تحتاج إنترنت أول مرة). جرّب مرة ثانية أو جاوب بالكتابة.";
+    if (stEl) stEl.innerHTML = '<span class="noai">' + m + "</span>";
+  });
 }
 function wtSubmit(){
   var ta = $("#wtans"), text = ta ? ta.value.trim() : "";
@@ -1726,6 +1789,11 @@ function subsAI(){
   AI.json("Give the Saudi colloquial Arabic (عامية سعودية) meaning of each English word, short (1-3 words), the way a Saudi would say it in daily speech, not formal Arabic. Words: " + need.join(", ") + '\nReply ONLY JSON object {"word": "meaning"}.', { modelTier: "quick" })
     .then(function(r){ if (r) S.w.forEach(function(x){ if (!x[1] && r[x[0]]) x[1] = String(r[x[0]]).slice(0, 40); }); save(); $("#subout").innerHTML = subsResult(); })
     .catch(function(){ toast("ما قدرت أجيب المعاني الحين"); if (b) { b.disabled = false; b.textContent = "🤖 جيب معانيها بالعامية"; } });
+}
+function viewHowto(){
+  var V = [["howto", "🎬 كيف تستخدم بايت سبيك", "دقيقة ونص: من الحروف لين الاختبارات والمستوى والتقارير."], ["tips", "💡 ٨ نصايح عشان تستفيد صدق", "دقيقة وربع: كيف تتعلم كل يوم وتثبّت الكلمات."]];
+  return '<div class="whead"><h2>📺 شرح الموقع</h2><p class="goal">مقطعين قصيرين يشرح فيهم ثامر، صانع الموقع، كيف تستخدمه وكيف تستفيد منه أكثر شي.</p></div>' +
+    V.map(function(v){ return '<section class="card"><h4>' + v[1] + '</h4><p class="hint">' + v[2] + '</p><video class="howvid" controls playsinline preload="none" poster="v/' + v[0] + '.jpg" src="v/' + v[0] + '.mp4"></video></section>'; }).join("");
 }
 function viewShows(){
   return '<div class="whead"><h2>🎬 كلمات من المسلسلات والأفلام</h2><p class="goal">كلمات مختارة تسمعها كثير في المسلسل، مع معناها بالعامية ونطقها ومثال. احفظها قبل ما تتابع، وبتلقط الكلام أسرع.</p></div>' +
