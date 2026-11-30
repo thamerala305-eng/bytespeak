@@ -677,6 +677,7 @@ function viewHomeRest(cw){
 
     '<a class="qcard" href="#notebook"><span class="qi">📒</span><b>دفتري</b><small>' + AR(Object.keys(savedWords()).length) + ' كلمة محفوظة</small></a>' +
     '<a class="qcard" href="#templates"><span class="qi">📝</span><b>قوالب العمل</b><small>' + AR(D.tpl.length) + ' قالبًا جاهزًا</small></a>' +
+    '<a class="qcard" href="#shows"><span class="qi">🎬</span><b>كلمات المسلسلات</b><small>Better Call Saul · The Mentalist</small></a>' +
     '<a class="qcard" href="#wtests"><span class="qi">🎯</span><b>الاختبارات</b><small>' + (monthlyDue() ? "حان اختبار الشهر" : levelNow() != null ? "مستواك " + AR(levelNow()) + "/١٠٠" : "الأسبوعية والشهرية") + '</small></a>' +
     '<a class="qcard" href="#progress"><span class="qi">📈</span><b>تقدّمي</b><small>' + (monthlyDue() ? "حان اختبار الشهر 🎯" : "درجاتك ورسمها") + '</small></a>' +
     '<a class="qcard" href="#videos"><span class="qi">🎬</span><b>مقاطع يوتيوب</b><small>' + AR(D.vids.reduce(function(n, l){ return n + l.length; }, 0)) + ' مقطعًا مختارًا</small></a>' +
@@ -2125,7 +2126,7 @@ function bookLast(id){ return (st._last && st._last[id]) || 0; }
 var LVL = { 1: "⭐ سهل جدًا", 2: "⭐⭐ سهل", 3: "⭐⭐⭐ متوسط", 4: "⭐⭐⭐⭐ أصعب" };
 function coverHtml(key){ return '<div class="cover">' + (D.ill["c_" + key] || "") + "</div>"; }
 function viewLibrary(){
-  var H = '<div class="whead"><h2>📚 مكتبة القصص</h2><p class="goal">روايات كلاسيكية بنسخ مبسّطة لمستواك، مقسّمة لفصول، بالصوت والصور. اضغط أي كلمة لتعرف معناها، وتقدّمك يُحفظ تلقائيًا. <b>القصص مرتّبة من الأسهل للأصعب</b>، ابدأ من فوق.</p></div>';
+  var H = '<div class="whead"><h2>📚 مكتبة القصص</h2><p class="goal">روايات كلاسيكية بنسخ مبسّطة لمستواك، مقسّمة لفصول، بالصوت والصور. اضغط أي كلمة لتعرف معناها، وتقدّمك يُحفظ تلقائيًا. <b>القصص مرتّبة من الأسهل للأصعب</b>، ابدأ من فوق.</p></div>' + '<a class="card wtcard" href="#shows" style="display:block"><h4>🎬 كلمات المسلسلات</h4><p class="hint">أهم كلمات <b dir="ltr">Better Call Saul</b> و <b dir="ltr">The Mentalist</b> بالنطق والمعنى العامي، مع بطاقات واختبارات ←</p></a>';
   var cont = D.lib.filter(function(b){ return b.ch && bookProg(b.id) > 0 && bookProg(b.id) < b.ch.length; })[0];
   if (cont) H += '<a class="contcard" href="#read-' + cont.id + "-" + (bookLast(cont.id) + 1) + '"><div class="ccov">' + (D.ill["c_" + cont.cover] || "") + '</div><div><small>تابع القراءة</small><b>' + esc(cont.t_ar) + '</b><span>الفصل ' + AR(bookLast(cont.id) + 1) + " من " + AR(cont.ch.length) + "</span></div><i>▶</i></a>";
   H += '<div class="books">' + D.lib.map(function(b){
