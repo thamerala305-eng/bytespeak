@@ -831,7 +831,7 @@ function deck(){
 }
 function dueCards(){
   var srs = st._srs || {}, now = Date.now(), due = [], fresh = [];
-  deck().forEach(function(c){ var r = srs[c.id]; if (!r) fresh.push(c); else if (r.due <= now) due.push(c); });
+  var wk0 = st._wk || {}; deck().forEach(function(c){ if (wk0[c.id] === "u") return; var r = srs[c.id]; if (!r) fresh.push(c); else if (r.due <= now) due.push(c); });
   var newToday = (st._newDay === today()) ? (st._newCount || 0) : 0;
   return due.concat(fresh.slice(0, Math.max(0, 10 - newToday)));
 }
@@ -854,11 +854,11 @@ function renderCard(){
   if (RV.i >= RV.q.length && RV.back) { markActive(); f.innerHTML = '<p class="big center">👏 خلّصت البطاقات!</p><p class="center">عرفت ' + AR(RV.ok) + " من " + AR(RV.q.length) + ' بطاقة. ترجع لك في المراجعة الذكية في موعدها.</p><div class="center"><a class="btn big" href="' + RV.back + '">رجوع</a></div>'; return; }
   if (RV.i >= RV.q.length && RV.nb) { markActive(); f.innerHTML = '<p class="big center">👏 خلّصت كلمات دفترك!</p><p class="center">عرفت ' + AR(RV.ok) + " من " + AR(RV.q.length) + ' بطاقة.</p><div class="center"><a class="btn big" href="#notebook">رجوع لدفتري</a></div>'; return; }
   if (RV.i >= RV.q.length) { st._revDay = today(); markActive(); f.innerHTML = '<p class="big center">👏 أحسنت!</p><p class="center">عرفت ' + AR(RV.ok) + " من " + AR(RV.q.length) + ' بطاقة.</p><div class="center"><button class="btn big" id="gonext">التالي: درس اليوم ←</button></div>'; return; }
-  var c = RV.q[RV.i];
-  f.innerHTML = '<p class="fcount">' + AR(RV.i + 1) + " / " + AR(RV.q.length) + '</p><div class="fen" dir="ltr" data-ctx>' + wordify(c.en) + '</div><div class="center">' + speakBtn(c.en) + '</div>' +
-    '<div class="fback" hidden><p class="far">' + esc(c.own ? c.ar : cAr(c.en, c.ar)) + "</p>" + (c.ex ? '<p class="fex" dir="ltr">' + wordify(c.ex) + " " + speakBtn(c.ex) + "</p>" : "") + '<div class="row center"><button class="btn bad" data-rate="0">✗ ما عرفتها</button><button class="btn good" data-rate="1">✓ عرفتها</button></div></div>' +
-    '<div class="center ffront"><button class="btn big" id="flip">اعرض المعنى</button></div>';
-  say(c.en);
+  var c = RV.q[RV.i], prod = wkOf(c.id) === "r";
+  f.innerHTML = '<p class="fcount">' + AR(RV.i + 1) + " / " + AR(RV.q.length) + '</p>' + (prod ? '<p class="hint center">👂 تفهمها لما تسمعها… بس تقدر تقولها؟</p><div class="far big center">' + esc(c.own ? c.ar : cAr(c.en, c.ar)) + '</div><p class="hint center">قلها بالإنجليزي بصوت عالي، وبعدين اقلب البطاقة.</p>' : '<div class="fen" dir="ltr" data-ctx>' + wordify(c.en) + '</div><div class="center">' + speakBtn(c.en) + '</div>') +
+    '<div class="fback" hidden>' + (prod ? '<div class="fen" dir="ltr">' + esc(c.en) + '</div><div class="center">' + speakBtn(c.en) + '</div>' : '') + '<p class="far">' + esc(c.own ? c.ar : cAr(c.en, c.ar)) + "</p>" + (c.ex ? '<p class="fex" dir="ltr">' + wordify(c.ex) + " " + speakBtn(c.ex) + "</p>" : "") + '<div class="row center"><button class="btn bad" data-rate="0">✗ ما عرفتها</button><button class="btn good" data-rate="1">✓ عرفتها</button></div></div>' +
+    '<div class="center ffront"><button class="btn big" id="flip">' + (prod ? "اعرض الكلمة" : "اعرض المعنى") + '</button></div>';
+  if (!prod) say(c.en);
 }
 function rateCard(good){
   var c = RV.q[RV.i], srs = st._srs = st._srs || {}, r = srs[c.id];
@@ -993,7 +993,7 @@ function cefrSave(){
 }
 function cefrResult(){
   var L = PT.res || cefrLevel(), I = CEFR_INFO[L.c];
-  var rows = CEFR_LV.map(function(n, b){ var tried = b <= PT.b; return "<li>" + n + ": " + (tried ? "<b>" + AR(PT.sc[b]) + "/١٠</b>" + (PT.sc[b] >= 7 ? " ✅" : " ❌") : "ما وصلت له") + "</li>"; }).join("");
+  var rows = CEFR_LV.map(function(n, b){ var tried = b <= PT.b; return "<li>" + n + ": " + (tried ? "<b>" + AR(PT.sc[b]) + "/١٠ · " + AR(PT.sc[b] * 10) + "٪</b>" + (PT.sc[b] >= 7 ? " ✅" : " ❌") : "ما وصلت له") + "</li>"; }).join("");
   return '<section class="card center"><p class="kick">مستواك</p><div class="cefrbig">' + (L.c) + '</div><h3>' + I.ar + (L.near ? " · قريب من " + L.next : "") + '</h3><p class="hint">حصيلة الكلمات المتوقعة: ' + I.words + "</p></section>" +
     '<section class="card"><h4>✅ وش تقدر تسوي الحين</h4><ul>' + I.can.map(function(x){ return "<li>" + x + "</li>"; }).join("") + "</ul><h4>📋 نتايجك في كل مستوى</h4><ul>" + rows + "</ul><h4>🎯 خطوتك الجاية</h4><p>" + I.next + "</p>" +
     '<p class="hint">النتيجة تقريبية. مستواك في الموقع (من ١٠٠) يبدأ من هنا، ويرتفع وينزل مع اختباراتك الأسبوعية. أعد هذا الاختبار كل شهر.</p>' +
@@ -1738,12 +1738,41 @@ function itGroup(n){ return (D.itw[n] || []).map(function(x){ return { id: "i:" 
 function knownCount(list){ var s = st._srs || {}; return list.filter(function(c){ return s[c.id] && s[c.id].b >= 2; }).length; }
 function vqRes(k){ return (st._vq || {})[k] || null; }
 function vqBadge(k){ var r = vqRes(k); return r ? (r.p ? "✅ " + AR(String(r.b).replace(".", "٫")) + "/١٠" : AR(String(r.b).replace(".", "٫")) + "/١٠") : ""; }
+/* ---------- word status: use it / understand only / new ---------- */
+var WK_L = { u: "✅ أستخدمها", r: "👂 أفهمها بس", n: "❓ جديدة" };
+function wkOf(id){ return (st._wk || {})[id] || ""; }
+function setWk(id, k){
+  st._wk = st._wk || {}; var srs = st._srs || (st._srs = {}), now = Date.now(), r = srs[id] || {};
+  if (st._wk[id] === k) { delete st._wk[id]; save(); return; }
+  st._wk[id] = k;
+  if (k === "u") srs[id] = { b: 5, due: now + 60 * 864e5 };
+  else if (k === "r") srs[id] = { b: Math.min(r.b || 1, 2), due: now };
+  else srs[id] = { b: 0, due: now };
+  markActive(); save();
+}
+function wkBtns(c){ var k = wkOf(c.id); return '<div class="wks">' + ["u", "r", "n"].map(function(x){ return '<button class="wkb' + (k === x ? " on" : "") + '" data-id="' + esc(c.id) + '" data-k="' + x + '">' + WK_L[x] + "</button>"; }).join("") + "</div>"; }
+function wkCounts(list){ var o = { u: 0, r: 0, n: 0 }; list.forEach(function(c){ var k = wkOf(c.id); if (k) o[k]++; }); return o; }
+var SORT = null;
+function viewSort(h){
+  var m = h.match(/^sort-([cipxt])-(\d+)$/), kind = m[1], n = +m[2], L = kindList(kind, n);
+  if (!SORT || SORT.h !== h) SORT = { h: h, i: 0 };
+  var back = kindBack(kind, n), H = '<div class="whead"><a href="' + back + '" class="back">→ رجوع</a><h2>⚡ فرز سريع</h2><p class="goal">لكل كلمة اختر: <b>✅ أستخدمها</b> (تعرفها وتقدر تقولها، فما تتكرر عليك)، <b>👂 أفهمها بس</b> (تفهمها لما تسمعها بس ما تطلع منك وقت الكلام، فتجيك في المراجعة بالعكس: نعطيك المعنى وأنت تقول الكلمة)، أو <b>❓ جديدة</b>.</p></div>';
+  if (SORT.i >= L.length) {
+    var o = wkCounts(L);
+    return H + '<section class="card center"><p class="big">👏 خلّصت الفرز!</p><div class="stats"><div><b>' + AR(o.u) + '</b><small>أستخدمها</small></div><div><b>' + AR(o.r) + '</b><small>أفهمها بس</small></div><div><b>' + AR(o.n) + '</b><small>جديدة</small></div></div><p class="hint">كلمات «أفهمها بس» و«جديدة» تجيك في المراجعة الذكية، و«أستخدمها» ما تتكرر.</p><div class="row center"><a class="btn big" href="#review">ابدأ المراجعة ←</a><a class="btn ghost" href="' + back + '">رجوع</a><button class="btn ghost" id="sortagain">أعد الفرز</button></div></section>';
+  }
+  var c = L[SORT.i]; setTimeout(function(){ say(c.en); }, 250);
+  return H + '<section class="card center sortc"><p class="fcount">' + AR(SORT.i + 1) + " / " + AR(L.length) + '</p><div class="pbar"><i style="width:' + (SORT.i / L.length * 100) + '%"></i></div><div class="fen" dir="ltr">' + esc(c.en) + '</div><div class="center">' + speakBtn(c.en) + '</div><details class="sorthint"><summary>اعرض المعنى</summary><p class="far">' + esc(c.ar) + "</p>" + (c.ex ? '<p dir="ltr">' + esc(c.ex) + "</p>" : "") + '</details><div class="sortb">' + ["u", "r", "n"].map(function(x){ return '<button class="btn sortk' + (x === "u" ? " good" : x === "n" ? " bad" : "") + '" data-k="' + x + '" data-id="' + esc(c.id) + '">' + WK_L[x] + "</button>"; }).join("") + '</div></section>';
+}
+function bandPct(v){ var B = LV_BANDS, i = 0; for (var k = 0; k < B.length; k++) if (v >= B[k][0]) i = k; var lo = B[i][0], hi = i + 1 < B.length ? B[i + 1][0] : 100; return Math.max(0, Math.min(100, Math.round((v - lo) / (hi - lo) * 100))); }
+(function(){ try { document.head.insertAdjacentHTML("beforeend", '<style>.wks{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}.wkb{font-size:12px;padding:3px 9px;border-radius:99px;border:1px solid #d5dde3;background:transparent;color:inherit;cursor:pointer}.wkb.on{background:#0f4c5c;color:#fff;border-color:#0f4c5c}.sortb{display:flex;flex-direction:column;gap:8px;margin-top:14px}.sortb .btn{width:100%}.sortc .fen{font-size:2em;margin:10px 0}.sorthint{margin-top:8px}.lvpct{font-size:13px;margin-top:6px}</style>'); } catch (e) {} })();
+
 function wordRows(list, start){ start = start || 0;
   var sv = savedWords();
   return '<ul class="wlist">' + list.map(function(c, i){
     var on = sv[c.en.toLowerCase()];
     return '<li><div class="wl1"><span class="wn2">' + AR(start + i + 1) + '</span><b dir="ltr" class="wen">' + esc(c.en) + "</b>" + speakBtn(c.en) + '<span class="war">' + esc(c.own ? c.ar : cAr(c.en, c.ar)) + '</span><button class="wsave' + (on ? " on" : "") + '" data-w="' + esc(c.en) + '" data-ar="' + esc(c.ar) + '" data-ex="' + esc(c.ex) + '" aria-label="احفظ في دفتري">' + (on ? "⭐" : "☆") + "</button></div>" +
-      '<div class="wex" dir="ltr" data-ctx>' + wordify(c.ex) + " " + speakBtn(c.ex) + "</div></li>";
+      wkBtns(c) + '<div class="wex" dir="ltr" data-ctx>' + wordify(c.ex) + " " + speakBtn(c.ex) + "</div></li>";
   }).join("") + "</ul>";
 }
 function viewWords(g){
@@ -1751,6 +1780,8 @@ function viewWords(g){
   var all = D.core.map(function(x){ return { id: "c:" + x[0].toLowerCase() }; });
   var k100 = knownCount(all.slice(0, 100)), k500 = knownCount(all.slice(0, 500)), kAll = knownCount(all);
   H += '<div class="stats"><div><b>' + AR(k100) + '<small>/١٠٠</small></b><small>من أهم ١٠٠</small></div><div><b>' + AR(k500) + '<small>/٥٠٠</small></b><small>من أهم ٥٠٠</small></div><div><b>' + AR(kAll) + '<small>/' + AR(all.length) + '</small></b><small>من كل الكلمات</small></div></div>';
+  var pk = function(a, b){ b = Math.min(b, all.length); return b > a ? Math.round(knownCount(all.slice(a, b)) / (b - a) * 100) : 0; };
+  H += '<div class="lvpills"><span class="tag">A1 · ' + AR(pk(0, 500)) + '٪</span> <span class="tag">A2 · ' + AR(pk(500, 1100)) + '٪</span> <span class="tag">B1 · ' + AR(pk(1100, all.length)) + '٪</span></div><p class="hint">النسبة = كم تعرف من كلمات كل مستوى. اضغط «⚡ فرز سريع» في أي مجموعة: اللي تستخدمها ما تتكرر عليك، واللي تفهمها بس تتدرّب على قولها.</p>';
   H += '<div class="ggrid">';
   for (var i = 0; i < Math.ceil(D.core.length / CG); i++) {
     if (i === 0) H += '<h4 class="gh">⭐ أهم ١٠٠ كلمة · A1</h4>';
@@ -1763,7 +1794,7 @@ function viewWords(g){
   H += "</div>";
   if (g == null) return H + '<p class="hint center">اختر مجموعة عشان تشوف كلماتها.</p>';
   var list = coreGroup(g);
-  H += '<section class="card" id="grp"><div class="wtrow"><h4>الكلمات ' + AR(g * CG + 1) + "–" + AR(Math.min(D.core.length, g * CG + CG)) + '</h4><div class="row"><a class="btn" href="#cards-c-' + g + '">🃏 بطاقات</a><a class="btn" href="#vq-c' + g + '">🎯 اختبار</a></div></div>' +
+  H += '<section class="card" id="grp"><div class="wtrow"><h4>الكلمات ' + AR(g * CG + 1) + "–" + AR(Math.min(D.core.length, g * CG + CG)) + '</h4><div class="row"><a class="btn" href="#cards-c-' + g + '">🃏 بطاقات</a><a class="btn" href="#sort-c-' + g + '">⚡ فرز سريع</a><a class="btn" href="#vq-c' + g + '">🎯 اختبار</a></div></div>' +
     '<p class="hint">اضغط 🔊 واسمع، وكرّر بصوت عالٍ. اضغط ☆ عشان تحفظ الكلمة في دفترك. اضغط على أي كلمة في الأمثلة وتشوف معناها.</p>' + wordRows(list, g * CG) +
     '<div class="row center"><a class="btn big" href="#vq-c' + g + '">🎯 اختبر نفسك في هالمجموعة</a>' + (g < Math.ceil(D.core.length / CG) - 1 ? '<a class="btn ghost" href="#words-' + (g + 1) + '">المجموعة التالية ←</a>' : "") + "</div></section>";
   return H;
@@ -2122,7 +2153,7 @@ function levelCard(full){
   var v = levelNow();
   if (v == null) return '<section class="card lvcard center"><h4>📊 مستواك</h4><p>سوّ اختبار المستوى أول مرة عشان نحسب مستواك، وبعدها يتغير مع اختباراتك الأسبوعية والشهرية.</p><a class="btn big" href="#test">ابدأ اختبار المستوى</a></section>';
   var ev = levelEvents(), prev = ev.length > 1 ? ev[ev.length - 2].lv : null, b = levelBand(v), diff = prev == null ? 0 : v - prev;
-  var H = '<section class="card lvcard"><div class="lvtop"><div class="lvnum">' + AR(v) + '<small>/١٠٠</small></div><div><h4>📊 مستواك: ' + b[1] + ' <span class="tag" dir="ltr">' + b[2] + '</span></h4><p class="hint">' +
+  var H = '<section class="card lvcard"><div class="lvtop"><div class="lvnum">' + AR(v) + '<small>/١٠٠</small></div><div><h4>📊 مستواك: ' + b[1] + ' <span class="tag" dir="ltr">' + b[2] + ' · ' + AR(bandPct(v)) + '٪</span></h4><p class="lvpct">أنجزت <b>' + AR(bandPct(v)) + '٪</b> من مستوى ' + b[2] + '</p><p class="hint">' +
     (diff > 0 ? '<span class="up">▲ ارتفع ' + AR(diff) + "</span> من آخر اختبار" : diff < 0 ? '<span class="down">▼ نزل ' + AR(-diff) + "</span> من آخر اختبار" : "ثابت من آخر اختبار") + '</p></div></div><div class="lvbar"><i style="width:' + v + '%"></i></div>';
   if (full) H += '<p class="hint">كيف ينحسب؟ يبدأ من نتيجة اختبار تحديد المستوى (Pre-A1 = ٨، A1 = ٢٥، A2 = ٤٥، B1 = ٦٥، B2 = ٨٢)، وبعدها الاختبارات الأسبوعية: كل أسبوع تنجح فيه يزيد ٣ نقاط وأكثر إذا جبت فوق ٧، وكل أسبوع رسبت فيه وما نجحت بعده ينقص ٣. إذا رسبت وبعدين نجحت، يرجع يتعادل ويزيد.</p>' + levelChart(ev);
   return H + "</section>";
@@ -2316,6 +2347,7 @@ function route(){
   else if (m && +m[1] >= 1 && +m[1] <= 12) { main.innerHTML = viewWeek(+m[1], forcedDay); v = "plan"; }
   else if (h === "review") { main.innerHTML = viewReview(); v = h; }
   else if (h === "review-nb") { main.innerHTML = viewReview(true); v = "notebook"; }
+  else if (/^sort-[cipxt]-\d+$/.test(h)) { main.innerHTML = viewSort(h); v = "more"; }
   else if (h === "words") { main.innerHTML = viewWords(null); v = "more"; }
   else if (/^words-\d+$/.test(h)) { main.innerHTML = viewWords(+h.slice(6)); v = "more"; }
   else if (h === "subs") { main.innerHTML = viewSubs(); v = "more"; }
@@ -2558,6 +2590,9 @@ document.addEventListener("click", function(e){
   if (t.closest(".w0fin")) { st._w0 = !st._w0; if (st._w0) { st._lessonDay = today(); markActive(); toast("ممتاز! 🎉 الآن ابدأ الأسبوع ١"); } save(); if (st._w0) location.hash = "#plan"; else route(); return; }
   if ((el = t.closest(".cfo"))) { cefrAnswer(+el.dataset.j); return; }
   if (t.closest("#cfagain")) { cefrNew(); route(); return; }
+  if ((el = t.closest(".wkb"))) { setWk(el.dataset.id, el.dataset.k); var y0 = window.scrollY; route(); window.scrollTo(0, y0); return; }
+  if ((el = t.closest(".sortk"))) { st._wk = st._wk || {}; if (st._wk[el.dataset.id] !== el.dataset.k) setWk(el.dataset.id, el.dataset.k); SORT.i++; route(); return; }
+  if (t.closest("#sortagain")) { SORT = null; route(); return; }
   if (t.closest("#ptdone")) { placementResult(); return; }
   if ((el = t.closest(".opt"))) {
     var q = el.closest(".q"); if (q.classList.contains("answered")) return;
